@@ -6,7 +6,35 @@ description: herdr 안의 코딩 에이전트(Claude Code, Codex 등)를 Claude 
 # voice-to-herdr: herdr를 Claude 음성에 연결하기
 
 다 되면 휴대폰 Claude 앱 음성 통화에서 "진행 상황 알려 줘", "w1:p2 화면 읽어 줘",
-"w1:p2에 테스트 돌리라고 해" 같은 말로 herdr 에이전트를 다룰 수 있다.
+"w1:p2에 테스트 돌리라고 해", "나 기다리는 거 있어?", "칸 쪼개고 클로드 띄워 줘", "이 칸 이름 배포로 바꿔 줘",
+"그 탭 닫아 줘" 같은 말로 herdr 에이전트와 스페이스·탭·pane을 다룰 수 있다.
+
+## 도구 (18개)
+
+| 도구 | 하는 일 | 켜짐 조건 |
+|---|---|---|
+| `standup` | 모든 에이전트 상태 요약 | 항상 |
+| `read_agent` | 한 에이전트의 최근 출력 | 항상 |
+| `needs_me` | 승인·답변 대기 pane(화면 끝부분), 끝났는데 안 본 pane, 작업 중 개수 | 항상 |
+| `wait_needs_me` | 끝나거나 승인을 기다리게 될 때까지 최대 25초 기다림. 분 단위(최대 30분)는 `wait_id`로 이어 부름 | 항상 |
+| `space_map` | 스페이스의 탭·pane 구조, 좌표, 에이전트 상태 | 항상 |
+| `pane_screen` | 아무 pane(빈 터미널 포함)의 지금 화면 | 항상 |
+| `prompt_agent` | 에이전트에 지시 보내기 | `allowPrompt=true` |
+| `show_space` | 이 컴퓨터의 herdr 화면을 스페이스·탭·pane으로 넘김(target 없으면 목록만) | `allowPrompt=true` |
+| `space_open` | 새 스페이스(폴더는 `projectsDir` 바로 아래에서 찾음, 에이전트도 띄울 수 있음) | `allowPrompt=true` |
+| `pane_split` | pane 쪼개기(오른쪽·아래), 새 칸에 좌표 이름 자동 | `allowPrompt=true` |
+| `tab_open` | 스페이스에 새 탭 | `allowPrompt=true` |
+| `pane_label` | pane 이름을 `좌표 스페이스 도구 설명`으로 | `allowPrompt=true` |
+| `herdr_rename` | 스페이스·탭 이름 바꾸기(앞의 스페이스 번호는 자동) | `allowPrompt=true` |
+| `pane_arrange` | zoom·unzoom·wider·narrower·taller·shorter·swap·move | `allowPrompt=true` |
+| `agent_stop` | 작업 중인 에이전트에 Esc 한 번(승인 대기 pane에는 안 보냄) | `allowPrompt=true` |
+| `agent_open` | 빈 셸 pane에 `claude`·`codex`·`gemini`·`agy` 켜기 | `allowPrompt=true` |
+| `close_check` → `close_run` | pane·탭·스페이스 닫기. 확인번호(5분, 1회) 2단계, 확인 뒤 상태가 바뀌면 안 닫음 | `allowPrompt=true` |
+
+- `allowPrompt`는 "지시 보내기"와 "herdr 조작" 전체의 스위치다. false여도 도구 목록에는 18개가 다 보이지만, 지시·조작
+  도구는 herdr에 아무것도 보내지 않고 `Sending prompts is turned off (config allowPrompt=false). Read-only mode.`(prompt_agent)
+  또는 `Changing herdr is turned off (config allowPrompt=false). Read-only mode.`(나머지)로 답한다.
+- 조작 도구는 이 서버가 도는 컴퓨터의 herdr에만 쓴다. `remotes`(다른 머신, `pc:w1:p2`)는 standup·read_agent·prompt_agent·needs_me로만 다룬다.
 
 ```
 Claude 앱(음성) ──인터넷──> https://<Funnel 주소>/mcp/<토큰>
@@ -28,8 +56,8 @@ Claude 앱(음성) ──인터넷──> https://<Funnel 주소>/mcp/<토큰>
   클립보드로만 옮긴다(7단계).
 - 기존 설정(다른 서버, Tailscale Serve/Funnel, plist, 작업, 설정 파일)을 바꾸거나 지우기 전에 보여 주고 묻는다.
   `tailscale funnel reset`은 다른 서비스까지 끄므로 쓰지 않는다.
-- `allowPrompt`(음성으로 지시 보내기)는 기본 꺼짐이다. 켜기 전에 위험(주소가 새면 남이 에이전트에 지시할 수 있음)을
-  설명하고 동의를 받는다.
+- `allowPrompt`(음성으로 지시 보내기와 스페이스·탭·pane 조작)는 기본 꺼짐이다. 켜기 전에 위험(주소가 새면 남이
+  에이전트에 지시하거나 pane을 닫을 수 있음)을 설명하고 동의를 받는다.
 - 끝나지 않는 명령(`node server.mjs`, 승인을 기다리는 `tailscale funnel`)은 백그라운드로 실행한다.
 - 맥과 윈도우 명령을 섞지 않는다. 경로에 공백이 있을 수 있으니 경로는 늘 따옴표로 감싼다.
 - **윈도우**: `powershell` 블록은 PowerShell 도구로 실행한다(Claude Code의 Bash 도구는 윈도우에서 Git Bash라
@@ -125,6 +153,8 @@ node setup-config.mjs --port <포트> --herdr "<herdr 경로>"
 ```
 토큰은 이 스크립트가 만들어 `<설정 파일>`에만 넣는다(맥은 권한 600). 토큰을 `node -e`로 따로 출력하지 않는다.
 - 출력에 `allowPrompt=true`가 남아 있으면 예전 설정이다. 유지할지 묻고, 아니면 `--allow-prompt false`.
+- `space_open`이 프로젝트 폴더를 찾는 곳은 `projectsDir`(기본: 사용자 홈 폴더, 그 바로 아래 폴더만 본다). 프로젝트를
+  모아 둔 폴더가 따로 있으면 `--projects-dir "<그 폴더>"`를 붙인다(예 맥 `~/Projects`의 전체 경로, 윈도우 `C:\Users\<이름>\Projects`).
 - 다른 herdr 머신(`herdr machine list`)도 보려면 설정 파일의 `remotes`에 `[{"prefix":"pc","machine":"<머신 이름>"}]`를
   넣는다. `pc:w1:p2`처럼 부른다. prefix는 소문자이고 `w`+숫자로 시작하면 안 된다.
 - 설정 파일을 손으로 고칠 때 주의(특히 윈도우 인코딩·역슬래시): troubleshooting "설정 파일을 못 읽음".
@@ -142,12 +172,16 @@ node setup-config.mjs --port <포트> --herdr "<herdr 경로>"
    (0단계 확인으로 누구인지 보고, 다른 포트로 3단계부터).
 3. `node check.mjs`
 
-**통과**: `1/3 initialize ok`, `2/3 tools: standup, read_agent, prompt_agent`, `3/3 standup: N agents (local N)`, `OK`.
+**통과**: `1/3 initialize ok`, `2/3 tools: standup, read_agent, prompt_agent, needs_me, ... close_run`(18개),
+`3/3 standup: N agents (local N)`, `OK`. 서버 출력의 시작 줄에 `allowPrompt=`값과 `config=<설정 파일>`이 함께 찍힌다.
 `FAIL`이나 `WARN: 0 agents`면 그 줄의 안내를 따른다. 윈도우에서 standup 줄에
 `For an elevated server, use an administrator terminal`이 나오면 herdr 서버가 관리자 권한으로 떠 있는 것이다
 (troubleshooting "윈도우: herdr 서버가 관리자 권한").
 
-시험이 끝나면 백그라운드 서버를 끈다(Claude Code의 백그라운드 작업 중지). 다음 단계 서비스가 같은 포트를 쓴다.
+시험이 끝나면 백그라운드 서버를 **반드시** 끈다(Claude Code의 백그라운드 작업 중지). 다음 단계 서비스가 같은 포트를 쓴다.
+남아 있으면 서비스가 `already in use`로 죽고, 이 시험 서버가 옛 설정 그대로 계속 답한다(나중에 `allowPrompt`를 켜도
+"turned off"가 계속 나오는 흔한 원인). 끈 뒤 `lsof -nP -iTCP:<포트> -sTCP:LISTEN`(윈도우 `Get-NetTCPConnection -LocalPort <포트> -State Listen`)에
+아무것도 없어야 한다.
 
 ## 5단계. 상시 실행 서비스 [Claude 실행]
 
@@ -222,8 +256,9 @@ node setup-config.mjs --port <포트> --herdr "<herdr 경로>"
 2. 컴퓨터 브라우저로 https://claude.ai (휴대폰 앱에서는 커넥터를 새로 추가할 수 없다. 웹·데스크톱에서 추가하면 휴대폰에서도 쓴다.)
 3. **Customize → Connectors → + Add → Add custom connector** (판에 따라 Settings → Connectors. 이름이 다르면 비슷한 메뉴).
 4. 이름 `herdr`, 원격 MCP 서버 URL에 붙여 넣기. 인증은 **No sign in**(OAuth 칸은 비움) → Add.
-5. 목록에서 herdr를 열어 도구 3개(standup, read_agent, prompt_agent)를 확인한다. 도구별 권한을 고를 수 있으면
-   prompt_agent는 "매번 승인" 쪽으로 둔다.
+5. 목록에서 herdr를 열어 도구 18개(standup, read_agent, prompt_agent, needs_me … close_run)를 확인한다. 도구별 권한을
+   고를 수 있으면 prompt_agent·close_run·agent_stop은 "매번 승인" 쪽으로 둔다. 어느 도구든 "차단(Blocked)"으로 두면
+   Claude가 그 도구를 부르지 못한다. 예전에 등록한 커넥터라 3개만 보이면 커넥터 메뉴의 도구 목록 새로고침(없으면 지우고 다시 추가).
 6. Team/Enterprise 계정이나 Free 플랜이면 먼저 troubleshooting "커넥터 문제"의 플랜 항목을 읽는다.
    **조직 커넥터로 추가하면 조직의 다른 멤버도 내 에이전트를 읽고 지시할 수 있다.**
 
@@ -234,8 +269,18 @@ node setup-config.mjs --port <포트> --herdr "<herdr 경로>"
 1. 휴대폰 Claude 앱 새 대화 → ＋ → Connectors에서 herdr가 켜져 있는지 본다.
 2. 먼저 **글자로** "herdr 진행 상황 알려 줘" → 도구 승인 창이 뜨면 허용. 에이전트 목록이 나오면 성공.
 3. 같은 대화에서 음성 모드로 같은 말. 그다음 "w1:p2 화면 읽어 줘"(standup에 나온 좌표로).
-4. 지시까지 쓰려면 동의 후 `node setup-config.mjs --allow-prompt true` → 서비스 재시작
+4. "나 기다리는 거 있어?"(needs_me), "my-app에 탭이랑 칸 뭐 있어?"(space_map), "w1:p3 터미널에 뭐 떴어?"(pane_screen).
+5. 지시·조작까지 쓰려면 동의 후 `node setup-config.mjs --allow-prompt true` → 서비스 재시작
    (맥 `launchctl kickstart -k gui/$(id -u)/<서비스 이름>`, 윈도우 `windows-service.ps1 -Action restart`).
+   재시작 뒤 로그(`<로그 경로>`)의 **마지막** 시작 줄에 `allowPrompt=true`와 `config=<설정 파일>`이 찍혔는지 본다.
+   안 찍혔으면 troubleshooting "지시·조작이 안 된다".
+6. 조작 써 보기(글자로 먼저, 그다음 음성):
+   - "시험 스페이스 열어 줘" → space_open (이름 `시험`)
+   - "그 스페이스 칸 오른쪽으로 쪼개 줘" → pane_split, "새 탭 하나 추가해 줘" → tab_open
+   - "w<번호>:p1 이름 메모로 붙여 줘" → pane_label, "스페이스 이름 시험2로 바꿔 줘" → herdr_rename
+   - "그 칸 크게 보여 줘" / "원래대로" → pane_arrange zoom / unzoom
+   - "시험 스페이스 닫아 줘" → close_check가 무엇이 닫히는지 말하고 "닫을까요?" → "응" → close_run
+   - 승인 대기 pane에 "멈춰"라고 하면 agent_stop은 키를 보내지 않고 컴퓨터에서 답하라고 한다(정상).
 
 외출 전 확인: 전원 연결, 잠자기 안 함(troubleshooting "잠자기"), herdr와 에이전트가 떠 있음, 휴대폰 LTE에서 `/healthz` ok.
 재부팅·업데이트 뒤에는 서버는 저절로 뜨지만 herdr와 그 안의 에이전트는 다시 열어야 한다.
@@ -244,7 +289,9 @@ node setup-config.mjs --port <포트> --herdr "<herdr 경로>"
 
 - pane은 좌표(`w1:p2`)로 부른다. herdr pane 이름 앞에 좌표를 붙여 두면 말하기 쉽다. 대소문자·띄어쓰기는 상관없다.
 - 지시는 Claude가 보낼 문장을 읽어 주고 "응"이라고 해야 간다. "읽고 보고만 해"와 "실행해"를 분명히 말한다.
-- 승인 대기(blocked) 에이전트에는 지시가 안 간다. 승인은 컴퓨터 앞에서 한다.
+- 승인 대기(blocked) 에이전트에는 지시도 멈춤 키도 안 간다. 승인은 컴퓨터 앞에서 한다.
+- 닫기는 늘 두 번이다: Claude가 무엇이 닫히는지 말하고 묻는다 → "응"이라고 해야 닫힌다.
+- "끝나면 말해 줘"는 한 번에 25초씩 기다린다. "10분 기다려 줘"처럼 분을 말하면 Claude가 알아서 이어 부른다.
 - 통화를 시작하면 먼저 규칙을 말해 둔다. 새 대화는 이전 대화의 규칙을 기억하지 못해서, 주변 소리나 끼어든 일상 대화
   (옆 사람과 "밥 먹었니?")에 답하다 맥락이 흐려지기 쉽다. 예:
   > 이번 통화는 herdr 에이전트 진행 상황을 확인하고 지시하는 대화야. 이 주제와 상관없는 말이나 주변 소리가 들리면

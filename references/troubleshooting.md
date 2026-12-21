@@ -190,11 +190,53 @@
 
 ### 추가는 됐는데 대화에서 "herdr 도구가 없다"
 - 그 대화의 ＋ → Connectors에서 herdr가 켜져 있는지 본다. 새 대화를 연다.
-- 커넥터를 열어 도구 3개가 보이는지 본다. 안 보이면 지우고 다시 추가한다.
+- 커넥터를 열어 도구 18개가 보이는지 본다. 3개만 보이면 옛 서버이거나 목록이 옛것이다("지시·조작이 안 된다" 4·8).
+  안 보이면 지우고 다시 추가한다.
 - 음성 중에 도구 승인 창이 뜨면 대화가 멈출 수 있다. 글자 대화에서 먼저 한 번 허용해 둔다.
 
-### 지시가 "꺼져 있다"고 나옴
-- `allowPrompt`가 false다. 동의 후 `node setup-config.mjs --allow-prompt true` → 서비스 재시작.
+### 지시·조작이 안 된다 ("보낼 수 없다", "turned off")
+도구 답이 아래 중 무엇인지 먼저 본다(Claude에게 "도구가 뭐라고 답했는지 그대로 읽어 줘"라고 하면 된다).
+
+| 도구 답(서버 코드의 문구 그대로) | 뜻 |
+|---|---|
+| `Sending prompts is turned off (config allowPrompt=false). Read-only mode.` | prompt_agent: 서버가 allowPrompt=false로 떠 있다 → 1~4 |
+| `Changing herdr is turned off (config allowPrompt=false). Read-only mode.` | 조작 도구(pane_split 등): 같은 원인 → 1~4 |
+| `<pane> is waiting for an approval; answer it at the computer.` | 대상 pane이 승인 대기 → 5 |
+| `... is waiting at an approval/answer prompt. No stop key was sent; answer it at the computer.` | agent_stop도 승인 대기 pane에는 안 보낸다 → 5 |
+| `no agent "<target>". Call standup to see the pane ids (like w1:p2).` | 좌표가 틀렸다 → 아래 "no agent ..." |
+| 도구 답이 아예 없고 앱이 "도구를 쓸 수 없다/허용되지 않았다" | 커넥터 쪽 권한 → 6~8 |
+
+1. **서비스가 읽는 설정 파일과 고친 파일이 같은가.** 서비스는 기본 경로(`<설정 파일>`: 맥 `~/.config/voice-to-herdr/config.json`,
+   윈도우 `%APPDATA%\voice-to-herdr\config.json`)를 읽는다. plist(`EnvironmentVariables`)나 실행 파일에 `VOICE_TO_HERDR_CONFIG`를
+   넣었다면 그 경로다. `setup-config.mjs`를 `VOICE_TO_HERDR_CONFIG=...`를 붙여 돌렸거나 다른 사용자·다른 저장소 사본에서 돌렸다면
+   다른 파일을 고친 것이다. `setup-config.mjs`가 출력한 `config: ...` 경로와 로그 시작 줄의 `config=...`가 같아야 한다.
+   파일 안의 값은 `"allowPrompt": true`(따옴표 없는 true)여야 한다. `"true"`(문자열)는 꺼짐으로 읽힌다.
+2. **재시작 뒤 로그의 시작 줄을 본다.** 맥 `tail -n 20 <로그 경로>`, 윈도우 `Get-Content $env:LOCALAPPDATA\voice-to-herdr\server.log -Tail 20`.
+   재시작한 시각의 **마지막** 줄이
+   `voice-to-herdr on 127.0.0.1:<포트> (allowPrompt=true, herdr=..., extra machines=..., config=...)`
+   여야 한다. `allowPrompt=false`면 1번(다른 파일)이고, 그 줄이 재시작 시각에 새로 안 찍혔다면 서비스가 재시작되지 않았다
+   (맥 `launchctl kickstart -k gui/$(id -u)/<서비스 이름>`, 윈도우 `windows-service.ps1 -Action restart`).
+3. **옛 서버 프로세스가 포트를 잡고 남아 있지 않은가(가장 흔함).** 4단계 시험 때 손으로 띄운 `node server.mjs`(그때는
+   allowPrompt=false)가 꺼지지 않고 남아 있으면, 서비스의 새 프로세스는 로그에
+   `port <포트> is already in use. Pick another port in config.json (and use it in tailscale funnel).`를 남기고 죽고,
+   옛 프로세스가 계속 답한다. 그래서 설정을 고치고 재시작해도 계속 "turned off"다.
+   - 맥: `lsof -nP -iTCP:<포트> -sTCP:LISTEN`으로 PID → `ps -p <PID> -o pid,lstart,command`로 시작 시각과 명령을 본다.
+     시작 시각이 방금 한 재시작보다 이르거나, 서비스(`launchctl print gui/$(id -u)/<서비스 이름> | grep pid`)의 pid와 다르면 옛 프로세스다.
+   - 윈도우: `Get-NetTCPConnection -LocalPort <포트> -State Listen` → `Get-Process -Id <OwningProcess> | Select Id,StartTime,Path`.
+   - 사용자 동의를 받아 그 PID만 끄고(`kill <PID>`, 윈도우 `Stop-Process -Id <PID>`) 서비스를 다시 재시작한 뒤 2번을 다시 본다.
+4. **Funnel이 이 서버 포트를 가리키는가.** `tailscale funnel status`의 `proxy http://127.0.0.1:<포트>`가 설정의 `port`와 같아야 한다.
+   다른 포트(예: 예전 서버, 다른 시험 서버)를 가리키면 커넥터는 그쪽 서버와 이야기한다. 같은 컴퓨터에서 `node check.mjs`의
+   `2/3 tools` 줄이 18개인지도 본다(3개면 옛 버전 서버가 답하고 있다).
+5. **대상 pane이 승인 대기(blocked)인가.** 승인·질문 창이 떠 있는 pane에는 지시도 Esc도 보내지 않는다(일부러 막음).
+   needs_me나 standup으로 blocked인지 보고, 컴퓨터 앞에서 창에 답한 뒤 다시 지시한다.
+6. **claude.ai 커넥터의 도구 권한에서 막혀 있지 않은가.** 컴퓨터 브라우저 claude.ai → Customize(또는 Settings) → Connectors → herdr →
+   도구별 권한에서 prompt_agent(와 조작 도구)가 "차단(Blocked/Never)"이면 Claude가 부르지 못한다. "항상 허용" 또는 "매번 승인"으로 바꾼다.
+   조직(Team/Enterprise) 계정은 관리자가 쓰기 도구를 막아 둘 수 있다.
+7. **음성 모드에서 쓰기 도구마다 허용 창이 뜬다.** 읽기는 되는데 지시·조작만 매번 묻거나, 음성 중 허용 창 때문에 멈춘다면
+   `docs/voice-mode-allow-prompt.md`(음성 모드가 쓰기 도구의 '항상 허용'을 무시하는 앱 쪽 현상과 확인 순서)를 본다.
+   같은 지시를 글자 대화로 해서 되면 서버는 정상이다.
+8. **도구 목록 새로고침.** 서버를 새 버전으로 바꾼 뒤 커넥터에 도구가 3개만 보이거나 새 도구를 "없다"고 하면, 커넥터 메뉴의
+   도구 목록 새로고침(없으면 커넥터를 지우고 같은 주소로 다시 추가) 뒤 **새 대화**를 연다.
 
 ### "no agent ..."
 - standup에 나온 좌표(`w1:p2`)로 부른다. 대소문자·띄어쓰기는 상관없다. 다른 머신은 `pc:w1:p2`처럼 접두어를 붙인다.

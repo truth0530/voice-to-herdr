@@ -1,5 +1,7 @@
 // Creates (or updates) the config file and fills in a fresh random token without ever printing it.
 //   node setup-config.mjs --port 8765 --herdr "<herdr 경로>"
+//   node setup-config.mjs --allow-prompt true  (let the Claude app send prompts and change herdr)
+//   node setup-config.mjs --projects-dir "<folder>"  (where space_open looks for project folders; default: home)
 //   node setup-config.mjs --new-token          (replace the token only, e.g. after a leak)
 // Prints the config path and the non-secret settings.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, chmodSync } from "node:fs";
@@ -32,6 +34,11 @@ if (opt("--herdr") !== undefined) {
   if (h !== "herdr" && !existsSync(h)) fail(`herdr not found at ${h}`);
   cfg.herdrPath = h;
 }
+if (opt("--projects-dir") !== undefined) {
+  const d = opt("--projects-dir");
+  if (!d || !existsSync(d)) fail(`folder not found: ${d}`);
+  cfg.projectsDir = d;
+}
 if (opt("--allow-prompt") !== undefined) {
   const v = opt("--allow-prompt");
   if (v !== "true" && v !== "false") fail("--allow-prompt must be true or false");
@@ -53,7 +60,7 @@ if (IS_WIN) {
   if (!winRestricted) console.error(`WARNING: could not restrict permissions on ${CONFIG_PATH}. It holds the token: run  icacls "${CONFIG_PATH}" /inheritance:r /grant:r "%USERNAME%:(R,W)"`);
 }
 console.log(`config: ${CONFIG_PATH}`);
-console.log(`port=${cfg.port} herdrPath=${cfg.herdrPath} allowPrompt=${cfg.allowPrompt} remotes=${(cfg.remotes || []).length} token=(set, hidden)`);
+console.log(`port=${cfg.port} herdrPath=${cfg.herdrPath} allowPrompt=${cfg.allowPrompt} projectsDir=${cfg.projectsDir || "(home)"} remotes=${(cfg.remotes || []).length} token=(set, hidden)`);
 if (winRestricted) console.log("permissions: config file restricted to your Windows account");
 if (cfg.allowPrompt && opt("--allow-prompt") === undefined) {
   console.log("NOTE: allowPrompt=true was kept from the existing config. Ask the user; to turn it off: --allow-prompt false");
