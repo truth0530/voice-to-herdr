@@ -5,12 +5,12 @@ import { randomBytes } from "node:crypto";
 import { basename } from "node:path";
 import { REMOTE_RE, parseAgents, parseResult, squash } from "./common.mjs";
 
-// The HTTP layer answers 504 after 30 s, so one call never holds longer than this.
-export const WAIT_DEFAULT_S = 25;
-export const WAIT_MAX_S = 25;
+// The HTTP layer answers 504 after 30 s; 20 s of waiting leaves room for the screen reads that follow an event.
+export const WAIT_DEFAULT_S = 20;
+export const WAIT_MAX_S = 20;
 // Long waits (minutes): each call holds CHUNK_S seconds, then Claude calls again with the wait_id.
 export const LONG_MAX_MIN = 30;
-export const CHUNK_S = 25;
+export const CHUNK_S = 20;
 
 const isWorking = (a) => a.agent_status === "working";
 const finishedState = (a) => a.agent_status === "done" || a.agent_status === "idle";

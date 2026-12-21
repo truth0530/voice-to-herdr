@@ -26,7 +26,7 @@ Claude 앱(음성) → Tailscale Funnel(https) → 내 컴퓨터 127.0.0.1 의 M
 | | `agent_stop` / `agent_open` | 작업 중인 에이전트 멈추기(Esc 한 번), 빈 칸에 에이전트 켜기 |
 | | `close_check` → `close_run` | pane·탭·스페이스 닫기(확인번호 2단계) |
 
-조작 도구는 이 서버가 도는 컴퓨터의 herdr에만 적용됩니다(`remotes`의 다른 머신은 읽기만).
+조작 도구는 이 서버가 도는 컴퓨터의 herdr에만 적용됩니다. `remotes`의 다른 머신은 standup·read_agent·needs_me·prompt_agent로만 다룹니다.
 
 ## 쓰는 법
 
