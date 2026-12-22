@@ -1,6 +1,7 @@
 // Creates (or updates) the config file and fills in a fresh random token without ever printing it.
 //   node setup-config.mjs --port 8765 --herdr "<herdr 경로>"
 //   node setup-config.mjs --allow-prompt true  (let the Claude app send prompts and change herdr)
+//   node setup-config.mjs --mark-prompt-agent-non-destructive true  (fewer approval prompts, risky: read README first)
 //   node setup-config.mjs --projects-dir "<folder>"  (where space_open looks for project folders; default: home)
 //   node setup-config.mjs --new-token          (replace the token only, e.g. after a leak)
 // Prints the config path and the non-secret settings.
@@ -20,7 +21,7 @@ const CONFIG_PATH =
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 
-let cfg = { port: 8765, allowPrompt: false, herdrPath: "herdr", remotes: [] };
+let cfg = { port: 8765, allowPrompt: false, markPromptAgentNonDestructive: false, herdrPath: "herdr", remotes: [] };
 if (existsSync(CONFIG_PATH)) cfg = { ...cfg, ...JSON.parse(readFileSync(CONFIG_PATH, "utf8").replace(/^\uFEFF/, "")) };
 const fail = (m) => { console.error(`error: ${m}`); process.exit(1); };
 if (opt("--port") !== undefined) {
@@ -44,6 +45,11 @@ if (opt("--allow-prompt") !== undefined) {
   if (v !== "true" && v !== "false") fail("--allow-prompt must be true or false");
   cfg.allowPrompt = v === "true";
 }
+if (opt("--mark-prompt-agent-non-destructive") !== undefined) {
+  const v = opt("--mark-prompt-agent-non-destructive");
+  if (v !== "true" && v !== "false") fail("--mark-prompt-agent-non-destructive must be true or false");
+  cfg.markPromptAgentNonDestructive = v === "true";
+}
 if (!/^[A-Za-z0-9_-]{32,}$/.test(String(cfg.token || "")) || args.includes("--new-token")) cfg.token = randomBytes(32).toString("hex");
 
 mkdirSync(dirname(CONFIG_PATH), { recursive: true });
@@ -60,7 +66,7 @@ if (IS_WIN) {
   if (!winRestricted) console.error(`WARNING: could not restrict permissions on ${CONFIG_PATH}. It holds the token: run  icacls "${CONFIG_PATH}" /inheritance:r /grant:r "%USERNAME%:(R,W)"`);
 }
 console.log(`config: ${CONFIG_PATH}`);
-console.log(`port=${cfg.port} herdrPath=${cfg.herdrPath} allowPrompt=${cfg.allowPrompt} projectsDir=${cfg.projectsDir || "(home)"} remotes=${(cfg.remotes || []).length} token=(set, hidden)`);
+console.log(`port=${cfg.port} herdrPath=${cfg.herdrPath} allowPrompt=${cfg.allowPrompt} markPromptAgentNonDestructive=${cfg.markPromptAgentNonDestructive} projectsDir=${cfg.projectsDir || "(home)"} remotes=${(cfg.remotes || []).length} token=(set, hidden)`);
 if (winRestricted) console.log("permissions: config file restricted to your Windows account");
 if (cfg.allowPrompt && opt("--allow-prompt") === undefined) {
   console.log("NOTE: allowPrompt=true was kept from the existing config. Ask the user; to turn it off: --allow-prompt false");

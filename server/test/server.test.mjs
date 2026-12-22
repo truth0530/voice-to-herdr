@@ -24,7 +24,7 @@ const freePort = () => new Promise((resolve) => {
   const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); });
 });
 
-async function startServer(allowPrompt) {
+async function startServer(allowPrompt, extra = {}) {
   const dir = mkdtempSync(join(tmpdir(), "v2h-server-"));
   writeFileSync(join(dir, "calls.jsonl"), "");
   writeFileSync(join(dir, "state.json"), JSON.stringify({
@@ -39,7 +39,7 @@ async function startServer(allowPrompt) {
   chmodSync(FAKE, 0o755);
   const port = await freePort();
   const config = join(dir, "config.json");
-  writeFileSync(config, JSON.stringify({ token: TOKEN, port, allowPrompt, herdrPath: FAKE, remotes: [] }));
+  writeFileSync(config, JSON.stringify({ token: TOKEN, port, allowPrompt, herdrPath: FAKE, remotes: [], ...extra }));
   const child = spawn(process.execPath, [SERVER], { env: { ...process.env, VOICE_TO_HERDR_CONFIG: config, FAKE_DIR: dir }, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   await new Promise((resolve, reject) => {
@@ -83,6 +83,22 @@ test("tools/list has every tool, read-only mode included", { skip: IS_WIN }, asy
   }
   assert.match(ro.log(), /allowPrompt=false/);
   assert.match(rw.log(), /allowPrompt=true/);
+});
+
+test("markPromptAgentNonDestructive changes only prompt_agent's destructiveHint, and only for an exact true", { skip: IS_WIN }, async () => {
+  const hints = async (s) => Object.fromEntries((await s.rpc("tools/list")).tools.map((t) => [t.name, t.annotations]));
+  const base = await hints(rw);
+  assert.deepEqual(base.prompt_agent, { readOnlyHint: false, destructiveHint: true, openWorldHint: false });
+  const started = await Promise.all([startServer(true, { markPromptAgentNonDestructive: true }), startServer(true, { markPromptAgentNonDestructive: "true" })]);
+  try {
+    const [on, str] = await Promise.all(started.map(hints));
+    assert.deepEqual(on, { ...base, prompt_agent: { ...base.prompt_agent, destructiveHint: false } });
+    for (const n of ["close_run", "agent_stop"]) assert.equal(on[n].destructiveHint, true, n);
+    assert.deepEqual(str, base);
+    assert.match(started[0].log(), /markPromptAgentNonDestructive=true/);
+  } finally {
+    for (const s of started) { s.child.stdout.destroy(); s.child.stderr.destroy(); s.child.kill("SIGKILL"); }
+  }
 });
 
 test("allowPrompt=false: every control tool refuses and sends nothing to herdr", { skip: IS_WIN }, async () => {

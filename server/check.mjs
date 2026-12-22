@@ -54,6 +54,8 @@ try {
   console.log(`1/3 initialize ok (server ${init.serverInfo?.name} ${init.serverInfo?.version})`);
   const tools = await rpc(2, "tools/list");
   console.log(`2/3 tools: ${tools.tools.map((t) => t.name).join(", ")}`);
+  const pa = tools.tools.find((t) => t.name === "prompt_agent");
+  console.log(`    prompt_agent: destructiveHint=${pa?.annotations?.destructiveHint}`);
   const st = await rpc(3, "tools/call", { name: "standup", arguments: {} });
   const first = st.content[0].text.split("\n")[0];
   console.log(`3/3 standup: ${first}`);

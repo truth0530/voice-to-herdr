@@ -44,6 +44,32 @@ Tailscale Funnel 설정까지 하고, 로그인·권한 허용·커넥터 등록
 막히면 [references/troubleshooting.md](references/troubleshooting.md)를 보세요(컴퓨터 이전 후 주소 변경, Funnel 권한, 포트 충돌, 윈도우 등).
 음성 모드에서 지시 보내기마다 허용 창이 뜨면 [docs/voice-mode-allow-prompt.md](docs/voice-mode-allow-prompt.md)를 보세요.
 
+## 지시를 보낼 때마다 승인 창이 뜰 때
+
+먼저 claude.ai의 커넥터 → herdr → 도구 권한에서 `prompt_agent`를 "항상 허용"으로 바꿔 봅니다. 그래도 매번 묻고 "한 번만 허용"만
+나오면 아래 설정을 쓸 수 있습니다.
+
+지시 보내기 도구(`prompt_agent`)는 "되돌리기 어려운 작업"(MCP `destructiveHint: true`)으로 표시돼 있습니다. 보낸 지시가
+파일 삭제나 배포로 이어질 수 있어서입니다. Claude 앱은 이렇게 표시된 도구에 "한 번만 허용"만 보여 주고 매번 물을 수 있습니다.
+설정 `markPromptAgentNonDestructive`(기본 `false`)를 켜면 이 도구 하나만 `destructiveHint: false`로 알립니다. 쓰기 도구라는
+표시(`readOnlyHint: false`)와 다른 도구의 표시는 바뀌지 않습니다.
+
+**위험을 이해한 사람만 켜세요.** 승인 창이 사라지면 음성이 잘못 알아들은 말이나, 다른 에이전트 화면 속 문장에 속은 지시가
+사람이 막을 틈 없이 그대로 실행될 수 있습니다. 파일 삭제, 배포, 메시지 발송도 포함됩니다. Claude에게 문장을 먼저 읽고 확인받으라는
+안내는 남지만, 강제로 막아 주지는 못합니다.
+
+켜기(서버 폴더에서):
+```sh
+node setup-config.mjs --mark-prompt-agent-non-destructive true
+```
+그 뒤 서비스를 재시작하고(맥 `launchctl kickstart -k gui/$(id -u)/<서비스 이름>`, 윈도우 `windows-service.ps1 -Action restart`),
+`node check.mjs`에 `prompt_agent: destructiveHint=false`가 나오는지 봅니다. claude.ai 커넥터에서 도구 목록을 새로고침하고, `prompt_agent`를
+"항상 허용"으로 둔 뒤 **새 대화**에서 시험합니다. 끄려면 `false`로 바꾸고 같은 순서를 거칩니다.
+
+**효과는 보장되지 않습니다.** 승인 창을 띄울지는 Claude 앱이 정합니다. 글자 대화에서는 줄었다는 보고가 있지만, 안드로이드 음성
+모드에서는 `destructiveHint: false`인 도구도 매번 물었다는 보고가 있습니다(2026년 12월, 앱 1.261205.13).
+확인된 것과 추정은 [docs/voice-mode-allow-prompt.md](docs/voice-mode-allow-prompt.md)에 나눠 적었습니다.
+
 ## 준비물
 - herdr가 설치된 맥 또는 윈도우 PC
 - Node.js 20 이상
@@ -57,6 +83,8 @@ Tailscale Funnel 설정까지 하고, 로그인·권한 허용·커넥터 등록
 - 커넥터 주소(`.../mcp/<토큰>`)는 비밀번호처럼 다루세요. 새면 `node setup-config.mjs --new-token`으로 바꾸고 다시 등록합니다.
 - 지시 보내기와 herdr 조작(`allowPrompt`)은 기본 꺼짐입니다. 꺼져 있으면 조작 도구는 herdr에 아무것도 보내지 않고
   `Changing herdr is turned off (config allowPrompt=false). Read-only mode.`라고 답합니다.
+- `markPromptAgentNonDestructive`도 기본 꺼짐입니다. 켜면 지시 보내기의 승인 창이 줄어들 수 있는 대신, 잘못 들은 말이나 화면 속 문장이 그대로
+  실행될 수 있습니다.
 - 일부러 넣지 않은 것: 임의 셸 명령 실행, 승인 창 누르기(승인은 컴퓨터 앞에서), 지시 문장 속 키 입력(제어 문자는 지움).
   조작 도구가 보내는 키는 멈추기용 Esc(작업 중일 때만)와 빈 셸 입력줄 지우기용 Ctrl+C뿐이고, 입력하는 명령은
   `claude`·`codex`·`gemini`·`agy` 낱말뿐입니다. 승인 대기(blocked) pane에는 키도 지시도 보내지 않습니다.

@@ -58,6 +58,7 @@ Claude 앱(음성) ──인터넷──> https://<Funnel 주소>/mcp/<토큰>
   `tailscale funnel reset`은 다른 서비스까지 끄므로 쓰지 않는다.
 - `allowPrompt`(음성으로 지시 보내기와 스페이스·탭·pane 조작)는 기본 꺼짐이다. 켜기 전에 위험(주소가 새면 남이
   에이전트에 지시하거나 pane을 닫을 수 있음)을 설명하고 동의를 받는다.
+- `markPromptAgentNonDestructive`(지시 보내기 승인 창 줄이기)도 기본 꺼짐이다. 사용자가 먼저 요청했을 때만, README의 위험을 설명하고 동의를 받아 켠다.
 - 끝나지 않는 명령(`node server.mjs`, 승인을 기다리는 `tailscale funnel`)은 백그라운드로 실행한다.
 - 맥과 윈도우 명령을 섞지 않는다. 경로에 공백이 있을 수 있으니 경로는 늘 따옴표로 감싼다.
 - **윈도우**: `powershell` 블록은 PowerShell 도구로 실행한다(Claude Code의 Bash 도구는 윈도우에서 Git Bash라
