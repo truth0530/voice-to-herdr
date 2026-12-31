@@ -1,5 +1,8 @@
 # voice-to-herdr
 
+> **보관된 저장소입니다.** 더 고치지 않습니다. 맥에서 새로 시작한다면 기능이 더 많은 전체판 [herdr-voice-mcp](https://github.com/truth0530/herdr-voice-mcp)를 쓰세요.
+> 서버를 윈도우 PC에서 돌리는 설치는 전체판에 없고 여기에만 있습니다.
+
 [herdr](https://herdr.dev) 안에서 돌고 있는 코딩 에이전트(Claude Code, Codex 등)를 **Claude 앱 음성 통화**로
 확인하고 지시할 수 있게 해 주는 Claude 스킬과 작은 MCP 서버입니다. 맥과 윈도우에서 동작합니다.
 
